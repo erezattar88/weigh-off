@@ -4,8 +4,9 @@ import {
   CONTEST_START, ROUNDS, WATER_TARGET_ML, daysBetween, waterOn, formatWeight, roundEnd, roundStart, scoreRound, today,
   type Player,
 } from './scoring'
+import { checkInWindow, currentRound, openTasks, type Task } from './tasks'
 
-const TABS = ['Board', 'Weigh-in', 'Workouts', 'Water', 'Tips', 'Players'] as const
+const TABS = ['Board', 'Tasks', 'Workouts', 'Water', 'Tips', 'Players'] as const
 type Tab = (typeof TABS)[number]
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
 type Props = { db: Db; run: Run }
@@ -17,6 +18,7 @@ export default function App() {
   const [db, setDb] = useState<Db | null>(null)
   const [tab, setTab] = useState<Tab>('Board')
   const [error, setError] = useState('')
+  const [taskPlayer, setTaskPlayer] = useState('t')
 
   const refresh = useCallback(async () => {
     const next = await load()
@@ -51,8 +53,10 @@ export default function App() {
       {error && <p className="error" role="alert">{error}</p>}
       {!db ? <p>{error ? 'Could not load.' : 'Loading…'}</p> : (
         <>
-          {tab === 'Board' && <Board db={db} />}
-          {tab === 'Weigh-in' && <WeighIns db={db} run={run} />}
+          {tab === 'Board' && <Board db={db} openTasksFor={(id) => { setTaskPlayer(id); setTab('Tasks') }} />}
+          {tab === 'Tasks' && (
+            <Tasks db={db} run={run} player={taskPlayer} setPlayer={setTaskPlayer} go={setTab} />
+          )}
           {tab === 'Workouts' && <Workouts db={db} run={run} />}
           {tab === 'Water' && <Water db={db} run={run} />}
           {tab === 'Tips' && <Tips db={db} run={run} />}
@@ -68,10 +72,10 @@ export default function App() {
   )
 }
 
-function Board({ db }: { db: Db }) {
+function Board({ db, openTasksFor }: { db: Db; openTasksFor: (id: string) => void }) {
   const now = today()
   const started = now >= CONTEST_START
-  const current = Math.min(Math.max(Math.floor(daysBetween(CONTEST_START, now) / 14), 0), ROUNDS - 1)
+  const current = currentRound(now)
   const over = now > roundEnd(ROUNDS - 1)
 
   const rows = db.players
@@ -89,7 +93,9 @@ function Board({ db }: { db: Db }) {
           : over ? 'Contest finished'
           : `Round ${current + 1} of ${ROUNDS} · ${showDate(roundStart(current))} to ${showDate(roundEnd(current))} · ${daysBetween(now, roundEnd(current)) + 1} days left`}
       </p>
-      {rows.map(({ player, round, total }, i) => (
+      {rows.map(({ player, round, total }, i) => {
+        const pending = openTasks(player, db, now).length
+        return (
         <section className="card" key={player.id}>
           <header>
             <strong>{started ? `${i + 1}. ` : ''}{player.name}</strong>
@@ -98,8 +104,14 @@ function Board({ db }: { db: Db }) {
           <Bar label="Weight" value={round.weight} max={50} />
           <Bar label="Workouts" value={round.workouts} max={35} />
           <Bar label="Water" value={round.water} max={15} />
+          {pending > 0 && (
+            <button className="badge" onClick={() => openTasksFor(player.id)}>
+              {pending} open {pending === 1 ? 'task' : 'tasks'}
+            </button>
+          )}
         </section>
-      ))}
+        )
+      })}
     </>
   )
 }
@@ -136,28 +148,26 @@ function Entry({ text, onDelete }: { text: string; onDelete: () => void }) {
   )
 }
 
-function WeighIns({ db, run }: Props) {
-  const [player, setPlayer] = useState(db.players[0]?.id ?? '')
-  const [date, setDate] = useState(today())
-  const [kg, setKg] = useState('')
-
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    const weight_kg = Number(kg.replace(',', '.'))
-    if (await run(() => add('weigh_ins', { player_id: player, date, weight_kg }))) setKg('')
-  }
-
-  const mine = db.weigh_ins.filter((w) => w.player_id === player).sort((a, b) => b.date.localeCompare(a.date))
+function Tasks({ db, run, player, setPlayer, go }: Props & {
+  player: string; setPlayer: (id: string) => void; go: (tab: Tab) => void
+}) {
+  const now = today()
+  const current = db.players.find((p) => p.id === player) ?? db.players[0]
+  const tasks = openTasks(current, db, now)
+  const window = checkInWindow(currentRound(now))
+  const mine = db.weigh_ins.filter((w) => w.player_id === current.id).sort((a, b) => b.date.localeCompare(a.date))
 
   return (
     <>
-      <PlayerSelect players={db.players} value={player} onChange={setPlayer} />
-      <form onSubmit={submit}>
-        <label>Date<input type="date" value={date} max={today()} required onChange={(e) => setDate(e.target.value)} /></label>
-        <label>Weight (kg)<input type="number" inputMode="decimal" step="0.1" min="30" max="300" value={kg} required onChange={(e) => setKg(e.target.value)} /></label>
-        {Number(kg) >= 30 && <p className="note">{formatWeight(Number(kg))}</p>}
-        <button className="primary">Save weigh-in</button>
-      </form>
+      <PlayerSelect players={db.players} value={current.id} onChange={setPlayer} />
+      {tasks.length === 0 && <p>No open tasks.</p>}
+      {tasks.map((task) => (
+        <TaskCard key={`${current.id}-${task.kind}`} task={task} player={current} run={run} go={go} />
+      ))}
+      {now < window.from && (
+        <p className="note">Next weigh-in: {showDate(window.from)} to {showDate(window.to)}</p>
+      )}
+      {mine.length > 0 && <h2>Weigh-ins</h2>}
       <ul>
         {mine.map((w) => (
           <Entry key={w.id} text={`${showDate(w.date)} · ${formatWeight(Number(w.weight_kg))}`}
@@ -165,6 +175,44 @@ function WeighIns({ db, run }: Props) {
         ))}
       </ul>
     </>
+  )
+}
+
+function TaskCard({ task, player, run, go }: {
+  task: Task; player: Player; run: Run; go: (tab: Tab) => void
+}) {
+  const [kg, setKg] = useState('')
+
+  if (task.kind === 'water' || task.kind === 'workouts') {
+    return (
+      <section className="card">
+        <strong>{task.kind === 'water' ? 'Water today' : 'Workouts this round'}</strong>
+        <p>{task.kind === 'water'
+          ? `${task.ml / 1000} of ${WATER_TARGET_ML / 1000} L logged`
+          : `${task.left} left to reach your target`}</p>
+        <button onClick={() => go(task.kind === 'water' ? 'Water' : 'Workouts')}>
+          {task.kind === 'water' ? 'Log water' : 'Log workout'}
+        </button>
+      </section>
+    )
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    const weight = Number(kg)
+    await run(() => task.kind === 'start-weight'
+      ? updatePlayer(player.id, { start_weight_kg: weight })
+      : add('weigh_ins', { player_id: player.id, date: today(), weight_kg: weight }))
+  }
+
+  return (
+    <form className="card" onSubmit={submit}>
+      <strong>{task.kind === 'start-weight' ? 'Set your starting weight' : 'Weigh-in'}</strong>
+      {task.kind === 'weigh-in' && <span className="note">Due by {showDate(task.to)}</span>}
+      <label>Weight (kg)<input type="number" inputMode="decimal" step="0.1" min="30" max="300" value={kg} required onChange={(e) => setKg(e.target.value)} /></label>
+      {Number(kg) >= 30 && <span className="note">{formatWeight(Number(kg))}</span>}
+      <button className="primary">Save</button>
+    </form>
   )
 }
 

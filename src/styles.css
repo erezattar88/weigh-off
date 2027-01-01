@@ -22,6 +22,8 @@ input, select, textarea, button { font: inherit; font-size: 16px; min-height: 44
 input, select, textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: Canvas; color: CanvasText; }
 button { border: 1px solid var(--line); border-radius: 8px; background: transparent; color: inherit; cursor: pointer; padding: 0 12px; }
 button.primary, button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+h2 { font-size: 1rem; }
+button.badge { margin-top: 10px; width: 100%; border-color: #d97706; color: #d97706; font-weight: 600; }
 .players { display: flex; gap: 8px; margin-bottom: 12px; }
 .players button { flex: 1; }
 ul { list-style: none; padding: 0; }

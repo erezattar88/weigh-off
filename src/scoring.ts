@@ -8,6 +8,7 @@ export const CONTEST_START = '2027-01-01'
 export const ROUNDS = 6
 export const ROUND_DAYS = 14
 export const TARGET_LOSS = 0.015
+export const CHECK_IN_DAYS = 3
 export const WATER_TARGET_ML = 2000
 
 const DAY = 86_400_000
@@ -25,7 +26,6 @@ export const roundStart = (round: number) => addDays(CONTEST_START, round * ROUN
 export const roundEnd = (round: number) => addDays(roundStart(round), ROUND_DAYS - 1)
 export const daysBetween = (from: string, to: string) => toDays(to) - toDays(from)
 
-const average = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
 const between = (list: WeighIn[], from: string, to: string) =>
   list.filter((w) => w.date >= from && w.date <= to)
 
@@ -47,25 +47,16 @@ export function scoreRound(
   const mine = weighIns
     .filter((w) => w.player_id === player.id)
     .sort((a, b) => a.date.localeCompare(b.date))
-  const inRound = between(mine, from, to)
 
-  // Starting point: average of the previous round's last week, then the
-  // player's starting weight, then the first weigh-in of this round.
-  const previous = between(mine, addDays(from, -7), addDays(from, -1))
+  // Compare the weigh-in from the round's last days with the latest one before
+  // the round, or with the starting weight.
+  const checkIn = between(mine, addDays(to, 1 - CHECK_IN_DAYS), to).at(-1)
   const baseline =
-    round > 0 && previous.length
-      ? average(previous.map((w) => w.weight_kg))
-      : (player.start_weight_kg ?? inRound[0]?.weight_kg)
-
-  // Finished rounds need a weigh-in in the final week. While a round is
-  // running, use the week that ends at the latest weigh-in.
-  const latest = inRound[inRound.length - 1]?.date
-  const windowEnd = now > to ? to : latest
-  const recent = windowEnd ? between(inRound, addDays(windowEnd, -6), windowEnd) : []
+    between(mine, '', addDays(from, -1)).at(-1)?.weight_kg ?? player.start_weight_kg
 
   let weight = 0
-  if (baseline && recent.length) {
-    const loss = (baseline - average(recent.map((w) => w.weight_kg))) / baseline
+  if (baseline && checkIn) {
+    const loss = (baseline - checkIn.weight_kg) / baseline
     weight = 50 * Math.min(Math.max(loss / TARGET_LOSS, 0), 1)
   }
 
