@@ -63,10 +63,10 @@ export function scoreRound(
   const done = workouts.filter((w) => w.player_id === player.id && w.date >= from && w.date <= to).length
   const workoutPoints = 35 * Math.min(done / player.workout_target, 1)
 
-  // One share of the points for each day of the round that reaches the target.
-  const daysHit = Array.from({ length: ROUND_DAYS }, (_, i) => addDays(from, i))
-    .filter((date) => waterOn(water, player.id, date) >= WATER_TARGET_ML).length
-  const waterPoints = 15 * (daysHit / ROUND_DAYS)
+  // Each day is worth an equal share, earned in proportion up to the target.
+  const dayShares = Array.from({ length: ROUND_DAYS }, (_, i) => addDays(from, i))
+    .reduce((sum, date) => sum + Math.min(waterOn(water, player.id, date) / WATER_TARGET_ML, 1), 0)
+  const waterPoints = 15 * (dayShares / ROUND_DAYS)
 
   return { weight, workouts: workoutPoints, water: waterPoints, total: weight + workoutPoints + waterPoints }
 }
@@ -76,3 +76,5 @@ export const waterOn = (water: WaterLog[], playerId: string, date: string) =>
 
 export const formatWeight = (kg: number) =>
   `${Number(kg.toFixed(1))} kg (${Number((kg * 2.20462).toFixed(1))} lb)`
+
+export const formatPoints = (points: number) => String(Math.round(points * 10) / 10)

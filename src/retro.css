@@ -1,0 +1,30 @@
+:root { color-scheme: dark; --accent: #3a86ff; --line: #f4f1de; }
+body { background: #17111f; color: #f4f1de; }
+h1, h2, .card strong, .points, button.primary, .status {
+  font-family: 'Press Start 2P', monospace; line-height: 1.5;
+}
+h1 { font-size: 20px; color: #ffd60a; }
+.card strong, .points { font-size: 12px; }
+.status { font-size: 9px; }
+.card { background: #241b31; border: 3px solid var(--line); border-radius: 0; box-shadow: 3px 3px 0 #000; }
+input, select, textarea, button { border-radius: 0; border-width: 2px; }
+button.primary { font-size: 10px; }
+nav { background: #17111f; border-top: 2px solid #3d3150; }
+nav button { border-color: transparent; }
+progress { appearance: none; -webkit-appearance: none; height: 14px; border: 2px solid var(--line); background: #000; }
+progress::-webkit-progress-bar { background: #000; }
+progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, #52d681 0 6px, #2f9e5b 6px 8px); }
+progress::-moz-progress-bar { background: #52d681; }
+.water progress::-webkit-progress-value { background: #3a86ff; }
+h1 { margin-bottom: 4px; }
+.player { padding: 10px 12px; }
+.player header { margin-bottom: 4px; }
+.lane { position: relative; height: 42px; border-bottom: 2px dashed #6b5b85; }
+.lane span { position: absolute; bottom: 0; width: 40px; height: 40px; }
+.player footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 8px; margin-top: 8px; }
+.player button.badge { width: auto; margin: 0; min-height: 36px; font-size: 14px; }
+.player details { text-align: right; font-size: 0.85rem; }
+.player summary { cursor: pointer; padding: 8px 0; }
+.player details[open] { flex-basis: 100%; text-align: left; }
+.results { text-align: center; font-size: 0.9rem; }
+.progress-line { margin: 8px 0 0; font-size: 0.85rem; opacity: 0.85; }

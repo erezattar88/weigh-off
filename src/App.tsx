@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { add, isDemo, load, remove, updatePlayer, type Db } from './data'
 import {
-  CONTEST_START, ROUNDS, WATER_TARGET_ML, daysBetween, waterOn, formatWeight, roundEnd, roundStart, scoreRound, today,
+  CONTEST_START, ROUNDS, WATER_TARGET_ML, daysBetween, waterOn, formatPoints, formatWeight, roundEnd, roundStart, scoreRound, today,
   type Player,
 } from './scoring'
 import { checkInWindow, currentRound, openTasks, type Task } from './tasks'
+import { badgesFor, finale, itemsFor, levelFor, moodFor, xpFor } from './game'
+import { Dog } from './Pixel'
 
 const TABS = ['Board', 'Tasks', 'Workouts', 'Water', 'Tips', 'Players'] as const
 type Tab = (typeof TABS)[number]
@@ -43,7 +45,12 @@ export default function App() {
     const reload = () => { if (!document.hidden) void run(async () => {}) }
     reload()
     document.addEventListener('visibilitychange', reload)
-    return () => document.removeEventListener('visibilitychange', reload)
+    // Also check now and then, so entries from another phone show up.
+    const timer = setInterval(reload, 20_000)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', reload)
+    }
   }, [run])
 
   return (
@@ -65,7 +72,7 @@ export default function App() {
       )}
       <nav>
         {TABS.map((t) => (
-          <button key={t} className={t === tab ? 'active' : ''} onClick={() => setTab(t)}>{t}</button>
+          <button key={t} className={t === tab ? 'active' : ''} onClick={() => { setTab(t); void run(async () => {}) }}>{t}</button>
         ))}
       </nav>
     </main>
@@ -86,32 +93,65 @@ function Board({ db, openTasksFor }: { db: Db; openTasksFor: (id: string) => voi
     })
     .sort((a, b) => b.total - a.total)
 
+  const last = finale(db, now)
+
   return (
     <>
       <p className="status">
-        {!started ? `Starts ${showDate(CONTEST_START)} (${daysBetween(now, CONTEST_START)} days to go)`
+        {!started ? `Starts ${showDate(CONTEST_START)}`
           : over ? 'Contest finished'
-          : `Round ${current + 1} of ${ROUNDS} · ${showDate(roundStart(current))} to ${showDate(roundEnd(current))} · ${daysBetween(now, roundEnd(current)) + 1} days left`}
+          : `Round ${current + 1}/${ROUNDS} · ${daysBetween(now, roundEnd(current)) + 1} days left`}
       </p>
       {rows.map(({ player, round, total }, i) => {
         const pending = openTasks(player, db, now).length
+        const xp = xpFor(player, db, now)
+        const badges = badgesFor(player, db, now)
+        // The track is this round. The curve stretches the early steps so that even
+        // a glass of water moves the dog, while keeping the order by points.
+        const share = Math.min(round.total / 100, 1) ** 0.6
         return (
-        <section className="card" key={player.id}>
-          <header>
-            <strong>{started ? `${i + 1}. ` : ''}{player.name}</strong>
-            <span className="points">{Math.round(total)} pts</span>
-          </header>
-          <Bar label="Weight" value={round.weight} max={50} />
-          <Bar label="Workouts" value={round.workouts} max={35} />
-          <Bar label="Water" value={round.water} max={15} />
-          {pending > 0 && (
-            <button className="badge" onClick={() => openTasksFor(player.id)}>
-              {pending} open {pending === 1 ? 'task' : 'tasks'}
-            </button>
-          )}
-        </section>
+          <section className="card player" key={player.id}>
+            <header>
+              <strong>{started ? `${i + 1}. ` : ''}{player.name}</strong>
+              <span className="points">{formatPoints(total)} pts</span>
+            </header>
+            <div className="lane">
+              <span style={{ left: `calc(${share} * (100% - 40px))` }}>
+                <Dog id={player.id} name={player.name} size={40} mood={moodFor(player, db, now)}
+                  items={itemsFor(levelFor(xp))} />
+              </span>
+            </div>
+            <p className="progress-line">
+              💧 {waterOn(db.water_logs, player.id, now) / 1000}/{WATER_TARGET_ML / 1000} L today
+              {' · '}💪 {db.workouts.filter((w) => w.player_id === player.id
+                && w.date >= roundStart(current) && w.date <= roundEnd(current)).length}/{player.workout_target} workouts
+            </p>
+            <footer>
+              {pending > 0 ? (
+                <button className="badge" onClick={() => openTasksFor(player.id)}>
+                  {pending} {pending === 1 ? 'task' : 'tasks'}
+                </button>
+              ) : <span className="note">All done ✓</span>}
+              <details>
+                <summary>Lv {levelFor(xp)} · Details</summary>
+                <Bar label="Weight" value={round.weight} max={50} />
+                <Bar label="Workouts" value={round.workouts} max={35} />
+                <div className="water"><Bar label="Water" value={round.water} max={15} /></div>
+                <p className="note">
+                  {xp % 100}/100 XP to next level
+                  {badges.length > 0 && <><br />★ {badges.join(' · ')}</>}
+                </p>
+              </details>
+            </footer>
+          </section>
         )
       })}
+      {last && last.winner && (
+        <p className="results">
+          🏆 Round {last.round + 1}: {last.winner}
+          {last.improved && <><br />📈 Most improved: {last.improved}</>}
+        </p>
+      )}
     </>
   )
 }
@@ -121,7 +161,7 @@ function Bar({ label, value, max }: { label: string; value: number; max: number 
     <label className="bar">
       <span>{label}</span>
       <progress value={value} max={max} />
-      <span>{Math.round(value)}/{max}</span>
+      <span>{formatPoints(value)}/{max}</span>
     </label>
   )
 }
