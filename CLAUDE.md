@@ -8,7 +8,7 @@ Weight-loss contest between T-Dog, E-Dog and A-Dog. Mobile-first web app, Englis
 - Weights stored in kg, shown as "92 kg (202.8 lb)".
 - No prize or penalty.
 - 6 rounds of 14 days from 2027-01-01. Per round: weight 50 (1.5% loss, capped),
-  workouts 35 (each player's own target, capped), water 15 (days reaching 2 L, out of 14; no extra for more).
+  workouts 35 (each player's own target, capped), water 15 (each day earns its share in proportion up to 2 L; no extra for more).
 - One weigh-in per round, in its last 3 days, compared with the previous one (or starting weight).
 - Tasks tab (per player, derived from data, not stored): starting weight, weigh-in, water today,
   workouts left. The board shows each player's open task count.

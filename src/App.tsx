@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { add, isDemo, load, remove, updatePlayer, type Db } from './data'
 import {
-  CONTEST_START, ROUNDS, WATER_TARGET_ML, daysBetween, waterOn, formatWeight, roundEnd, roundStart, scoreRound, today,
+  CONTEST_START, ROUNDS, WATER_TARGET_ML, daysBetween, waterOn, formatPoints, formatWeight, roundEnd, roundStart, scoreRound, today,
   type Player,
 } from './scoring'
 import { checkInWindow, currentRound, openTasks, type Task } from './tasks'
@@ -106,13 +106,14 @@ function Board({ db, openTasksFor }: { db: Db; openTasksFor: (id: string) => voi
         const pending = openTasks(player, db, now).length
         const xp = xpFor(player, db, now)
         const badges = badgesFor(player, db, now)
-        // The track is this round: 100 points reaches the end, so each workout shows.
-        const share = Math.min(round.total / 100, 1)
+        // The track is this round. The curve stretches the early steps so that even
+        // a glass of water moves the dog, while keeping the order by points.
+        const share = Math.min(round.total / 100, 1) ** 0.6
         return (
           <section className="card player" key={player.id}>
             <header>
               <strong>{started ? `${i + 1}. ` : ''}{player.name}</strong>
-              <span className="points">{Math.round(total)} pts</span>
+              <span className="points">{formatPoints(total)} pts</span>
             </header>
             <div className="lane">
               <span style={{ left: `calc(${share} * (100% - 40px))` }}>
@@ -160,7 +161,7 @@ function Bar({ label, value, max }: { label: string; value: number; max: number 
     <label className="bar">
       <span>{label}</span>
       <progress value={value} max={max} />
-      <span>{Math.round(value)}/{max}</span>
+      <span>{formatPoints(value)}/{max}</span>
     </label>
   )
 }
