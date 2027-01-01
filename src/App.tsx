@@ -127,8 +127,8 @@ function Board({ db, openTasksFor }: { db: Db; openTasksFor: (id: string) => voi
               </span>
             </div>
             <p className="progress-line weight-line">
-              ⚖️ {lost === null ? `First weigh-in from ${showDate(checkInWindow(0).from)}`
-                : lost === 0 ? 'Same as start'
+              ⚖️ {!start ? 'Starting weight not set'
+                : !lost ? `Same as start · weigh-in ${showDate(checkInWindow(current).from)}`
                 : `${Math.abs(lost)}% ${lost > 0 ? 'down' : 'up'} since start`}
             </p>
             <p className="progress-line">
