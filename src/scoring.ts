@@ -3,7 +3,7 @@ export type WeighIn = { id: string; player_id: string; date: string; weight_kg: 
 export type Workout = { id: string; player_id: string; date: string; type: string; minutes: number }
 export type Tip = { id: string; title: string; body: string }
 
-export const CONTEST_START = '2027-01-03'
+export const CONTEST_START = '2027-01-01'
 export const ROUNDS = 6
 export const ROUND_DAYS = 14
 export const TARGET_LOSS = 0.015
