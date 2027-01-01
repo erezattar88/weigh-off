@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { add, isDemo, load, remove, updatePlayer, type Db } from './data'
 import {
-  CONTEST_START, ROUNDS, daysBetween, formatWeight, roundEnd, roundStart, scoreRound, today,
+  CONTEST_START, ROUNDS, WATER_TARGET_ML, daysBetween, waterOn, formatWeight, roundEnd, roundStart, scoreRound, today,
   type Player,
 } from './scoring'
 
-const TABS = ['Board', 'Weigh-in', 'Workouts', 'Tips', 'Players'] as const
+const TABS = ['Board', 'Weigh-in', 'Workouts', 'Water', 'Tips', 'Players'] as const
 type Tab = (typeof TABS)[number]
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
 type Props = { db: Db; run: Run }
@@ -54,6 +54,7 @@ export default function App() {
           {tab === 'Board' && <Board db={db} />}
           {tab === 'Weigh-in' && <WeighIns db={db} run={run} />}
           {tab === 'Workouts' && <Workouts db={db} run={run} />}
+          {tab === 'Water' && <Water db={db} run={run} />}
           {tab === 'Tips' && <Tips db={db} run={run} />}
           {tab === 'Players' && <Players db={db} run={run} />}
         </>
@@ -76,7 +77,7 @@ function Board({ db }: { db: Db }) {
   const rows = db.players
     .map((player) => {
       const rounds = Array.from({ length: ROUNDS }, (_, i) =>
-        scoreRound(player, db.weigh_ins, db.workouts, i, now))
+        scoreRound(player, db.weigh_ins, db.workouts, db.water_logs, i, now))
       return { player, round: rounds[current], total: rounds.reduce((sum, r) => sum + r.total, 0) }
     })
     .sort((a, b) => b.total - a.total)
@@ -96,7 +97,7 @@ function Board({ db }: { db: Db }) {
           </header>
           <Bar label="Weight" value={round.weight} max={50} />
           <Bar label="Workouts" value={round.workouts} max={35} />
-          <Bar label="Weigh-ins" value={round.consistency} max={15} />
+          <Bar label="Water" value={round.water} max={15} />
         </section>
       ))}
     </>
@@ -197,6 +198,38 @@ function Workouts({ db, run }: Props) {
         {mine.map((w) => (
           <Entry key={w.id} text={`${showDate(w.date)} · ${w.type} · ${w.minutes} min`}
             onDelete={() => void run(() => remove('workouts', w.id))} />
+        ))}
+      </ul>
+    </>
+  )
+}
+
+function Water({ db, run }: Props) {
+  const [player, setPlayer] = useState(db.players[0]?.id ?? '')
+  const [date, setDate] = useState(today())
+  const total = waterOn(db.water_logs, player, date)
+  const mine = db.water_logs.filter((w) => w.player_id === player && w.date === date)
+
+  return (
+    <>
+      <PlayerSelect players={db.players} value={player} onChange={setPlayer} />
+      <form onSubmit={(e) => e.preventDefault()}>
+        <label>Date<input type="date" value={date} max={today()} required onChange={(e) => setDate(e.target.value)} /></label>
+      </form>
+      <section className="card">
+        <strong>{total / 1000} of {WATER_TARGET_ML / 1000} L{total >= WATER_TARGET_ML ? ' · target reached' : ''}</strong>
+        <progress value={Math.min(total, WATER_TARGET_ML)} max={WATER_TARGET_ML} />
+        <div className="players">
+          {[250, 500].map((ml) => (
+            <button key={ml} className="primary" disabled={!date}
+              onClick={() => void run(() => add('water_logs', { player_id: player, date, ml }))}>+{ml} ml</button>
+          ))}
+        </div>
+      </section>
+      <ul>
+        {mine.map((w, i) => (
+          <Entry key={w.id} text={`Drink ${i + 1} · ${w.ml} ml`}
+            onDelete={() => void run(() => remove('water_logs', w.id))} />
         ))}
       </ul>
     </>

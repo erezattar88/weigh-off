@@ -52,3 +52,14 @@ create policy "open all" on tips for all to anon using (true) with check (true);
 
 grant select, update on players to anon;
 grant select, insert, update, delete on weigh_ins, workouts, tips to anon;
+
+-- Water tracker
+create table water_logs (
+  id uuid primary key default gen_random_uuid(),
+  player_id text not null references players(id),
+  date date not null,
+  ml int not null check (ml between 50 and 2000)
+);
+alter table water_logs enable row level security;
+create policy "open all" on water_logs for all to anon using (true) with check (true);
+grant select, insert, update, delete on water_logs to anon;

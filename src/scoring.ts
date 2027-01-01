@@ -1,13 +1,14 @@
 export type Player = { id: string; name: string; start_weight_kg: number | null; workout_target: number }
 export type WeighIn = { id: string; player_id: string; date: string; weight_kg: number }
 export type Workout = { id: string; player_id: string; date: string; type: string; minutes: number }
+export type WaterLog = { id: string; player_id: string; date: string; ml: number }
 export type Tip = { id: string; title: string; body: string }
 
 export const CONTEST_START = '2027-01-01'
 export const ROUNDS = 6
 export const ROUND_DAYS = 14
 export const TARGET_LOSS = 0.015
-export const WEIGH_INS_PER_WEEK = 3
+export const WATER_TARGET_ML = 2000
 
 const DAY = 86_400_000
 const toDays = (date: string) => Date.parse(date + 'T00:00:00Z') / DAY
@@ -28,18 +29,19 @@ const average = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
 const between = (list: WeighIn[], from: string, to: string) =>
   list.filter((w) => w.date >= from && w.date <= to)
 
-export type Score = { weight: number; workouts: number; consistency: number; total: number }
+export type Score = { weight: number; workouts: number; water: number; total: number }
 
 export function scoreRound(
   player: Player,
   weighIns: WeighIn[],
   workouts: Workout[],
+  water: WaterLog[],
   round: number,
   now: string,
 ): Score {
   const from = roundStart(round)
   const to = roundEnd(round)
-  const zero = { weight: 0, workouts: 0, consistency: 0, total: 0 }
+  const zero = { weight: 0, workouts: 0, water: 0, total: 0 }
   if (now < from) return zero
 
   const mine = weighIns
@@ -70,14 +72,16 @@ export function scoreRound(
   const done = workouts.filter((w) => w.player_id === player.id && w.date >= from && w.date <= to).length
   const workoutPoints = 35 * Math.min(done / player.workout_target, 1)
 
-  const counted = [0, 7].reduce((sum, offset) => {
-    const week = between(mine, addDays(from, offset), addDays(from, offset + 6))
-    return sum + Math.min(week.length, WEIGH_INS_PER_WEEK)
-  }, 0)
-  const consistency = 15 * (counted / (2 * WEIGH_INS_PER_WEEK))
+  // One share of the points for each day of the round that reaches the target.
+  const daysHit = Array.from({ length: ROUND_DAYS }, (_, i) => addDays(from, i))
+    .filter((date) => waterOn(water, player.id, date) >= WATER_TARGET_ML).length
+  const waterPoints = 15 * (daysHit / ROUND_DAYS)
 
-  return { weight, workouts: workoutPoints, consistency, total: weight + workoutPoints + consistency }
+  return { weight, workouts: workoutPoints, water: waterPoints, total: weight + workoutPoints + waterPoints }
 }
+
+export const waterOn = (water: WaterLog[], playerId: string, date: string) =>
+  water.filter((w) => w.player_id === playerId && w.date === date).reduce((sum, w) => sum + w.ml, 0)
 
 export const formatWeight = (kg: number) =>
   `${Number(kg.toFixed(1))} kg (${Number((kg * 2.20462).toFixed(1))} lb)`
