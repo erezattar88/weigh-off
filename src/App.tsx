@@ -101,8 +101,8 @@ function Board({ db, openTasksFor }: { db: Db; openTasksFor: (id: string) => voi
         const pending = openTasks(player, db, now).length
         const xp = xpFor(player, db, now)
         const badges = badgesFor(player, db, now)
-        // Position on the track: share of all the points in the contest.
-        const share = Math.min(total / (ROUNDS * 100), 1)
+        // The track is this round: 100 points reaches the end, so each workout shows.
+        const share = Math.min(round.total / 100, 1)
         return (
           <section className="card player" key={player.id}>
             <header>
