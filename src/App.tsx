@@ -106,9 +106,14 @@ function Board({ db, openTasksFor }: { db: Db; openTasksFor: (id: string) => voi
         const pending = openTasks(player, db, now).length
         const xp = xpFor(player, db, now)
         const badges = badgesFor(player, db, now)
-        // The track is this round. The curve stretches the early steps so that even
-        // a glass of water moves the dog, while keeping the order by points.
-        const share = Math.min(round.total / 100, 1) ** 0.6
+        // One track for the whole contest, so progress is never reset. The curve
+        // stretches the early steps while keeping the order by points.
+        const share = Math.min(total / (ROUNDS * 100), 1) ** 0.6
+        const latest = db.weigh_ins
+          .filter((w) => w.player_id === player.id && w.date >= CONTEST_START)
+          .sort((a, b) => a.date.localeCompare(b.date)).at(-1)
+        const start = player.start_weight_kg
+        const lost = latest && start ? Math.round(((start - latest.weight_kg) / start) * 1000) / 10 : null
         return (
           <section className="card player" key={player.id}>
             <header>
@@ -121,6 +126,11 @@ function Board({ db, openTasksFor }: { db: Db; openTasksFor: (id: string) => voi
                   items={itemsFor(levelFor(xp))} />
               </span>
             </div>
+            <p className="progress-line weight-line">
+              ⚖️ {lost === null ? `First weigh-in from ${showDate(checkInWindow(0).from)}`
+                : lost === 0 ? 'Same as start'
+                : `${Math.abs(lost)}% ${lost > 0 ? 'down' : 'up'} since start`}
+            </p>
             <p className="progress-line">
               💧 {waterOn(db.water_logs, player.id, now) / 1000}/{WATER_TARGET_ML / 1000} L today
               {' · '}💪 {db.workouts.filter((w) => w.player_id === player.id
@@ -134,9 +144,9 @@ function Board({ db, openTasksFor }: { db: Db; openTasksFor: (id: string) => voi
               ) : <span className="note">All done ✓</span>}
               <details>
                 <summary>Lv {levelFor(xp)} · Details</summary>
-                <Bar label="Weight" value={round.weight} max={50} />
-                <Bar label="Workouts" value={round.workouts} max={35} />
-                <div className="water"><Bar label="Water" value={round.water} max={15} /></div>
+                <Bar label="Weight" value={round.weight} max={70} />
+                <Bar label="Workouts" value={round.workouts} max={20} />
+                <div className="water"><Bar label="Water" value={round.water} max={10} /></div>
                 <p className="note">
                   {xp % 100}/100 XP to next level
                   {badges.length > 0 && <><br />★ {badges.join(' · ')}</>}

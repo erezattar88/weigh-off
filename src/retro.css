@@ -28,3 +28,5 @@ h1 { margin-bottom: 4px; }
 .player details[open] { flex-basis: 100%; text-align: left; }
 .results { text-align: center; font-size: 0.9rem; }
 .progress-line { margin: 8px 0 0; font-size: 0.85rem; opacity: 0.85; }
+.weight-line { font-weight: 600; opacity: 1; }
+.progress-line + .progress-line { margin-top: 2px; }

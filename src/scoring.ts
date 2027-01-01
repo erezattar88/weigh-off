@@ -57,16 +57,16 @@ export function scoreRound(
   let weight = 0
   if (baseline && checkIn) {
     const loss = (baseline - checkIn.weight_kg) / baseline
-    weight = 50 * Math.min(Math.max(loss / TARGET_LOSS, 0), 1)
+    weight = 70 * Math.min(Math.max(loss / TARGET_LOSS, 0), 1)
   }
 
   const done = workouts.filter((w) => w.player_id === player.id && w.date >= from && w.date <= to).length
-  const workoutPoints = 35 * Math.min(done / player.workout_target, 1)
+  const workoutPoints = 20 * Math.min(done / player.workout_target, 1)
 
   // Each day is worth an equal share, earned in proportion up to the target.
   const dayShares = Array.from({ length: ROUND_DAYS }, (_, i) => addDays(from, i))
     .reduce((sum, date) => sum + Math.min(waterOn(water, player.id, date) / WATER_TARGET_ML, 1), 0)
-  const waterPoints = 15 * (dayShares / ROUND_DAYS)
+  const waterPoints = 10 * (dayShares / ROUND_DAYS)
 
   return { weight, workouts: workoutPoints, water: waterPoints, total: weight + workoutPoints + waterPoints }
 }
