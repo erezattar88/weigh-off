@@ -13,6 +13,8 @@ Weight-loss contest between T-Dog, E-Dog and A-Dog. Mobile-first web app, Englis
 - Tasks tab (per player, derived from data, not stored): starting weight, weigh-in, water today,
   workouts left. The board shows each player's open task count.
 - Never reward losing faster than the cap.
+- Game layer (`src/game.ts`, `src/Pixel.tsx`, `src/retro.css`) is cosmetic: it never changes scores,
+  never punishes, dogs are never sad or sick. Original art only.
 
 ## Layout
 - `src/scoring.ts` rules, `src/data.ts` storage (demo mode without env vars), `src/App.tsx` screens.

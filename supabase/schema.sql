@@ -53,6 +53,18 @@ create policy "open all" on tips for all to anon using (true) with check (true);
 grant select, update on players to anon;
 grant select, insert, update, delete on weigh_ins, workouts, tips to anon;
 
+-- Cheers (game layer)
+create table cheers (
+  id uuid primary key default gen_random_uuid(),
+  from_id text not null references players(id),
+  to_id text not null references players(id),
+  date date not null,
+  unique (from_id, to_id, date)
+);
+alter table cheers enable row level security;
+create policy "open all" on cheers for all to anon using (true) with check (true);
+grant select, insert, update, delete on cheers to anon;
+
 -- Water tracker
 create table water_logs (
   id uuid primary key default gen_random_uuid(),

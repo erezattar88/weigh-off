@@ -1,0 +1,28 @@
+:root { color-scheme: dark; --accent: #3a86ff; --line: #f4f1de; }
+body { background: #17111f; color: #f4f1de; }
+h1, h2, .card strong, .points, nav button, button.primary, .status {
+  font-family: 'Press Start 2P', monospace; line-height: 1.5;
+}
+h1 { font-size: 20px; color: #ffd60a; }
+.card strong, .points { font-size: 12px; }
+.status { font-size: 9px; }
+.card { background: #241b31; border: 3px solid var(--line); border-radius: 0; box-shadow: 4px 4px 0 #000; }
+input, select, textarea, button { border-radius: 0; border-width: 2px; }
+button.primary { font-size: 10px; }
+nav { background: #17111f; border-top: 3px solid var(--line); }
+nav button { font-size: 7px; }
+progress { appearance: none; -webkit-appearance: none; height: 14px; border: 2px solid var(--line); background: #000; }
+progress::-webkit-progress-bar { background: #000; }
+progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, #52d681 0 6px, #2f9e5b 6px 8px); }
+progress::-moz-progress-bar { background: #52d681; }
+.water progress::-webkit-progress-value { background: #3a86ff; }
+.hero { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
+.hero div { flex: 1; display: grid; gap: 4px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chips span { border: 2px solid #ffd60a; color: #ffd60a; padding: 2px 6px; font-size: 0.75rem; }
+.chips button { font-size: 0.8rem; min-height: 36px; }
+.lane { position: relative; height: 40px; border-bottom: 2px dashed #6b5b85;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(16.66% - 2px), #6b5b85 calc(16.66% - 2px) 16.66%); }
+.lane svg { position: absolute; bottom: 0; }
+.boss { text-align: center; }
+.boss progress::-webkit-progress-value { background: #e5566d; }

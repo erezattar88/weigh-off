@@ -2,6 +2,7 @@ export type Player = { id: string; name: string; start_weight_kg: number | null;
 export type WeighIn = { id: string; player_id: string; date: string; weight_kg: number }
 export type Workout = { id: string; player_id: string; date: string; type: string; minutes: number }
 export type WaterLog = { id: string; player_id: string; date: string; ml: number }
+export type Cheer = { id: string; from_id: string; to_id: string; date: string }
 export type Tip = { id: string; title: string; body: string }
 
 export const CONTEST_START = '2027-01-01'
