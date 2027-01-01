@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { add, isDemo, load, remove, updatePlayer, type Db } from './data'
 import {
-  CONTEST_START, ROUNDS, WATER_TARGET_ML, addDays, daysBetween, waterOn, formatWeight, roundEnd, roundStart, scoreRound, today,
+  CONTEST_START, ROUNDS, WATER_TARGET_ML, daysBetween, waterOn, formatWeight, roundEnd, roundStart, scoreRound, today,
   type Player,
 } from './scoring'
 import { checkInWindow, currentRound, openTasks, type Task } from './tasks'
@@ -45,7 +45,12 @@ export default function App() {
     const reload = () => { if (!document.hidden) void run(async () => {}) }
     reload()
     document.addEventListener('visibilitychange', reload)
-    return () => document.removeEventListener('visibilitychange', reload)
+    // Also check now and then, so entries from another phone show up.
+    const timer = setInterval(reload, 20_000)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', reload)
+    }
   }, [run])
 
   return (
@@ -67,7 +72,7 @@ export default function App() {
       )}
       <nav>
         {TABS.map((t) => (
-          <button key={t} className={t === tab ? 'active' : ''} onClick={() => setTab(t)}>{t}</button>
+          <button key={t} className={t === tab ? 'active' : ''} onClick={() => { setTab(t); void run(async () => {}) }}>{t}</button>
         ))}
       </nav>
     </main>
@@ -115,6 +120,11 @@ function Board({ db, openTasksFor }: { db: Db; openTasksFor: (id: string) => voi
                   items={itemsFor(levelFor(xp))} />
               </span>
             </div>
+            <p className="progress-line">
+              💧 {waterOn(db.water_logs, player.id, now) / 1000}/{WATER_TARGET_ML / 1000} L today
+              {' · '}💪 {db.workouts.filter((w) => w.player_id === player.id
+                && w.date >= roundStart(current) && w.date <= roundEnd(current)).length}/{player.workout_target} workouts
+            </p>
             <footer>
               {pending > 0 ? (
                 <button className="badge" onClick={() => openTasksFor(player.id)}>
