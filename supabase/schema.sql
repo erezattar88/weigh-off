@@ -53,7 +53,7 @@ create policy "open all" on tips for all to anon using (true) with check (true);
 grant select, update on players to anon;
 grant select, insert, update, delete on weigh_ins, workouts, tips to anon;
 
--- Cheers (game layer)
+-- Cheers: no longer used by the app, kept because nothing is ever dropped.
 create table cheers (
   id uuid primary key default gen_random_uuid(),
   from_id text not null references players(id),

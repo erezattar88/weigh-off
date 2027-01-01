@@ -15,6 +15,8 @@ Weight-loss contest between T-Dog, E-Dog and A-Dog. Mobile-first web app, Englis
 - Never reward losing faster than the cap.
 - Game layer (`src/game.ts`, `src/Pixel.tsx`, `src/retro.css`) is cosmetic: it never changes scores,
   never punishes, dogs are never sad or sick. Original art only.
+- Mostly used on phones: keep screens clean and quiet. One compact card per player, extra detail
+  behind a tap. No team boss and no cheer buttons (owner removed them).
 
 ## Layout
 - `src/scoring.ts` rules, `src/data.ts` storage (demo mode without env vars), `src/App.tsx` screens.

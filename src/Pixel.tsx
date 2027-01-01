@@ -19,19 +19,6 @@ const DOG = [
   '...mm.mmmm.mm...',
   '................',
 ]
-const COUCH = [
-  '................',
-  '..pppppppppppp..',
-  '.pppppppppppppp.',
-  '.ppwkppppppkwpp.',
-  '.pppppppppppppp.',
-  'qqppkwkwkwkwppqq',
-  'qqppkkkkkkkkppqq',
-  'qqqqqqqqqqqqqqqq',
-  'qqqqqqqqqqqqqqqq',
-  '.kk..........kk.',
-]
-
 const COATS: Record<string, [string, string]> = {
   t: ['#c9772f', '#8a4b1c'],
   e: ['#9aa3ad', '#5b646e'],
@@ -67,14 +54,6 @@ export function Dog({ id, name, mood, items, size = 64 }: {
     <svg viewBox="0 0 16 16" width={size} height={size} shapeRendering="crispEdges" role="img" aria-label={`${name}, ${mood}`}>
       {grid(DOG, { f, e, m: '#f6e7cb', k: '#222' })}
       {dots.map(([x, y, w, color], i) => <rect key={i} x={x} y={y} width={w} height="1.02" fill={color} />)}
-    </svg>
-  )
-}
-
-export function Couch({ size = 96 }: { size?: number }) {
-  return (
-    <svg viewBox="0 0 16 10" width={size} height={(size * 10) / 16} shapeRendering="crispEdges" role="img" aria-label="Couch monster">
-      {grid(COUCH, { p: '#7c3aed', q: '#5b21b6', w: '#fff', k: '#17111f' })}
     </svg>
   )
 }

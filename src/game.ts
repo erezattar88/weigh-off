@@ -52,20 +52,6 @@ export function badgesFor(player: Player, data: Data, now: string) {
   return badges
 }
 
-/** Shared enemy for the round: falls when the team completes 70% of all tasks. */
-export function boss(data: Data, now: string) {
-  const round = currentRound(now)
-  let possible = 0
-  let done = 0
-  for (const player of data.players) {
-    const p = roundProgress(player, data, round)
-    possible += player.workout_target + ROUND_DAYS + 1
-    done += p.workouts + p.waterDays + p.weighIns
-  }
-  const max = Math.ceil(possible * 0.7)
-  return { max, hp: Math.max(max - done, 0) }
-}
-
 export type Mood = 'pumped' | 'happy' | 'sleepy'
 export function moodFor(player: Player, data: Data, now: string): Mood {
   if (data.workouts.some((w) => w.player_id === player.id && w.date === now)) return 'pumped'

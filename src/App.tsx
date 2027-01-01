@@ -5,8 +5,8 @@ import {
   type Player,
 } from './scoring'
 import { checkInWindow, currentRound, openTasks, type Task } from './tasks'
-import { badgesFor, boss, finale, itemsFor, levelFor, moodFor, xpFor } from './game'
-import { Couch, Dog } from './Pixel'
+import { badgesFor, finale, itemsFor, levelFor, moodFor, xpFor } from './game'
+import { Dog } from './Pixel'
 
 const TABS = ['Board', 'Tasks', 'Workouts', 'Water', 'Tips', 'Players'] as const
 type Tab = (typeof TABS)[number]
@@ -55,7 +55,7 @@ export default function App() {
       {error && <p className="error" role="alert">{error}</p>}
       {!db ? <p>{error ? 'Could not load.' : 'Loading…'}</p> : (
         <>
-          {tab === 'Board' && <Board db={db} run={run} openTasksFor={(id) => { setTaskPlayer(id); setTab('Tasks') }} />}
+          {tab === 'Board' && <Board db={db} openTasksFor={(id) => { setTaskPlayer(id); setTab('Tasks') }} />}
           {tab === 'Tasks' && (
             <Tasks db={db} run={run} player={taskPlayer} setPlayer={setTaskPlayer} go={setTab} />
           )}
@@ -74,7 +74,7 @@ export default function App() {
   )
 }
 
-function Board({ db, run, openTasksFor }: Props & { openTasksFor: (id: string) => void }) {
+function Board({ db, openTasksFor }: { db: Db; openTasksFor: (id: string) => void }) {
   const now = today()
   const started = now >= CONTEST_START
   const current = currentRound(now)
@@ -88,90 +88,59 @@ function Board({ db, run, openTasksFor }: Props & { openTasksFor: (id: string) =
     })
     .sort((a, b) => b.total - a.total)
 
-  const enemy = boss(db, now)
   const last = finale(db, now)
-  const recent = addDays(now, -1)
-  const avatar = (player: Player, size: number) => (
-    <Dog id={player.id} name={player.name} size={size} mood={moodFor(player, db, now)}
-      items={itemsFor(levelFor(xpFor(player, db, now)))} />
-  )
 
   return (
     <>
       <p className="status">
-        {!started ? `Starts ${showDate(CONTEST_START)} (${daysBetween(now, CONTEST_START)} days to go)`
+        {!started ? `Starts ${showDate(CONTEST_START)}`
           : over ? 'Contest finished'
-          : `Round ${current + 1} of ${ROUNDS} · ${showDate(roundStart(current))} to ${showDate(roundEnd(current))} · ${daysBetween(now, roundEnd(current)) + 1} days left`}
+          : `Round ${current + 1}/${ROUNDS} · ${daysBetween(now, roundEnd(current)) + 1} days left`}
       </p>
-      <section className="card" aria-label="Race">
-        <strong>The race</strong>
-        {db.players.map((player) => {
-          const total = rows.find((r) => r.player.id === player.id)!.total
-          const share = Math.min(total / (ROUNDS * 100), 1)
-          return (
-            <div className="lane" key={player.id}>
-              <span style={{ position: 'absolute', left: `calc(${share} * (100% - 36px))`, bottom: 0, width: 36, height: 36 }}>
-                {avatar(player, 36)}
-              </span>
-            </div>
-          )
-        })}
-      </section>
-      {started && !over && (
-        <section className="card boss">
-          <strong>{enemy.hp ? 'Couch monster' : 'Couch monster defeated!'}</strong>
-          <div><Couch /></div>
-          <progress value={enemy.hp} max={enemy.max} />
-          <p className="note">{enemy.hp} of {enemy.max} HP. Every workout, 2 L day and weigh-in hits it.</p>
-        </section>
-      )}
-      {last && last.winner && (
-        <section className="card boss">
-          <strong>Round {last.round + 1} results</strong>
-          <p>🏆 {last.winner}</p>
-          {last.improved && <p>📈 Most improved: {last.improved}</p>}
-        </section>
-      )}
       {rows.map(({ player, round, total }, i) => {
         const pending = openTasks(player, db, now).length
         const xp = xpFor(player, db, now)
         const badges = badgesFor(player, db, now)
-        const workedOut = db.workouts.some((w) => w.player_id === player.id && w.date >= recent && w.date <= now)
-        const cheers = db.cheers.filter((c) => c.to_id === player.id && c.date >= recent)
+        // Position on the track: share of all the points in the contest.
+        const share = Math.min(total / (ROUNDS * 100), 1)
         return (
-        <section className="card" key={player.id}>
-          <div className="hero">
-            {avatar(player, 64)}
-            <div>
+          <section className="card player" key={player.id}>
+            <header>
               <strong>{started ? `${i + 1}. ` : ''}{player.name}</strong>
               <span className="points">{Math.round(total)} pts</span>
-              <span className="note">Level {levelFor(xp)} · {xp % 100}/100 XP</span>
+            </header>
+            <div className="lane">
+              <span style={{ left: `calc(${share} * (100% - 40px))` }}>
+                <Dog id={player.id} name={player.name} size={40} mood={moodFor(player, db, now)}
+                  items={itemsFor(levelFor(xp))} />
+              </span>
             </div>
-          </div>
-          <Bar label="Weight" value={round.weight} max={50} />
-          <Bar label="Workouts" value={round.workouts} max={35} />
-          <div className="water"><Bar label="Water" value={round.water} max={15} /></div>
-          {badges.length > 0 && <div className="chips">{badges.map((b) => <span key={b}>★ {b}</span>)}</div>}
-          {cheers.length > 0 && (
-            <p className="note">🦴 from {cheers.map((c) => db.players.find((p) => p.id === c.from_id)?.name).join(', ')}</p>
-          )}
-          {workedOut && (
-            <div className="chips">
-              {db.players.filter((p) => p.id !== player.id && !cheers.some((c) => c.from_id === p.id && c.date === now)).map((p) => (
-                <button key={p.id} onClick={() => void run(() => add('cheers', { from_id: p.id, to_id: player.id, date: now }))}>
-                  🦴 from {p.name}
+            <footer>
+              {pending > 0 ? (
+                <button className="badge" onClick={() => openTasksFor(player.id)}>
+                  {pending} {pending === 1 ? 'task' : 'tasks'}
                 </button>
-              ))}
-            </div>
-          )}
-          {pending > 0 && (
-            <button className="badge" onClick={() => openTasksFor(player.id)}>
-              {pending} open {pending === 1 ? 'task' : 'tasks'}
-            </button>
-          )}
-        </section>
+              ) : <span className="note">All done ✓</span>}
+              <details>
+                <summary>Lv {levelFor(xp)} · Details</summary>
+                <Bar label="Weight" value={round.weight} max={50} />
+                <Bar label="Workouts" value={round.workouts} max={35} />
+                <div className="water"><Bar label="Water" value={round.water} max={15} /></div>
+                <p className="note">
+                  {xp % 100}/100 XP to next level
+                  {badges.length > 0 && <><br />★ {badges.join(' · ')}</>}
+                </p>
+              </details>
+            </footer>
+          </section>
         )
       })}
+      {last && last.winner && (
+        <p className="results">
+          🏆 Round {last.round + 1}: {last.winner}
+          {last.improved && <><br />📈 Most improved: {last.improved}</>}
+        </p>
+      )}
     </>
   )
 }

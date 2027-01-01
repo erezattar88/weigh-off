@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
-import type { Cheer, Player, Tip, WaterLog, WeighIn, Workout } from './scoring'
+import type { Player, Tip, WaterLog, WeighIn, Workout } from './scoring'
 
-export type Db = { players: Player[]; weigh_ins: WeighIn[]; workouts: Workout[]; water_logs: WaterLog[]; cheers: Cheer[]; tips: Tip[] }
+export type Db = { players: Player[]; weigh_ins: WeighIn[]; workouts: Workout[]; water_logs: WaterLog[]; tips: Tip[] }
 export type Table = keyof Db
 
 const url = import.meta.env.VITE_SUPABASE_URL
@@ -19,7 +19,6 @@ const emptyDemo = (): Db => ({
   weigh_ins: [],
   workouts: [],
   water_logs: [],
-  cheers: [],
   tips: [{ id: 'demo', title: 'Protein at every meal', body: 'It keeps you full for longer.' }],
 })
 
@@ -38,12 +37,12 @@ const writeDemo = () => {
 
 export async function load(): Promise<Db> {
   if (!supabase) return structuredClone(demo)
-  const tables: Table[] = ['players', 'weigh_ins', 'workouts', 'water_logs', 'cheers', 'tips']
+  const tables: Table[] = ['players', 'weigh_ins', 'workouts', 'water_logs', 'tips']
   const results = await Promise.all(tables.map((t) => supabase.from(t).select('*')))
   const failed = results.find((r) => r.error)
   if (failed?.error) throw new Error(failed.error.message)
-  const [players, weigh_ins, workouts, water_logs, cheers, tips] = results.map((r) => r.data ?? [])
-  return { players, weigh_ins, workouts, water_logs, cheers, tips } as Db
+  const [players, weigh_ins, workouts, water_logs, tips] = results.map((r) => r.data ?? [])
+  return { players, weigh_ins, workouts, water_logs, tips } as Db
 }
 
 /** Inserts a row. A second weigh-in on the same day replaces the first. */
