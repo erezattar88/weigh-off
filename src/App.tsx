@@ -12,6 +12,7 @@ const TABS = ['Board', 'Tasks', 'Workouts', 'Water', 'Tips', 'Players'] as const
 type Tab = (typeof TABS)[number]
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
 type Props = { db: Db; run: Run }
+type PickProps = Props & { player: string; setPlayer: (id: string) => void }
 
 const showDate = (date: string) =>
   new Date(date + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
@@ -20,7 +21,8 @@ export default function App() {
   const [db, setDb] = useState<Db | null>(null)
   const [tab, setTab] = useState<Tab>('Board')
   const [error, setError] = useState('')
-  const [taskPlayer, setTaskPlayer] = useState('t')
+  // The picked player is shared by the Tasks, Workouts and Water tabs.
+  const [player, setPlayer] = useState('t')
 
   const refresh = useCallback(async () => {
     const next = await load()
@@ -60,12 +62,12 @@ export default function App() {
       {error && <p className="error" role="alert">{error}</p>}
       {!db ? <p>{error ? 'Could not load.' : 'Loading…'}</p> : (
         <>
-          {tab === 'Board' && <Board db={db} openTasksFor={(id) => { setTaskPlayer(id); setTab('Tasks') }} />}
+          {tab === 'Board' && <Board db={db} openTasksFor={(id) => { setPlayer(id); setTab('Tasks') }} />}
           {tab === 'Tasks' && (
-            <Tasks db={db} run={run} player={taskPlayer} setPlayer={setTaskPlayer} go={setTab} />
+            <Tasks db={db} run={run} player={player} setPlayer={setPlayer} go={setTab} />
           )}
-          {tab === 'Workouts' && <Workouts db={db} run={run} />}
-          {tab === 'Water' && <Water db={db} run={run} />}
+          {tab === 'Workouts' && <Workouts db={db} run={run} player={player} setPlayer={setPlayer} />}
+          {tab === 'Water' && <Water db={db} run={run} player={player} setPlayer={setPlayer} />}
           {tab === 'Tips' && <Tips db={db} run={run} />}
           {tab === 'Players' && <Players db={db} run={run} />}
         </>
@@ -266,8 +268,7 @@ function TaskCard({ task, player, run, go }: {
   )
 }
 
-function Workouts({ db, run }: Props) {
-  const [player, setPlayer] = useState(db.players[0]?.id ?? '')
+function Workouts({ db, run, player, setPlayer }: PickProps) {
   const [date, setDate] = useState(today())
   const [type, setType] = useState('Walk')
   const [minutes, setMinutes] = useState('30')
@@ -302,8 +303,7 @@ function Workouts({ db, run }: Props) {
   )
 }
 
-function Water({ db, run }: Props) {
-  const [player, setPlayer] = useState(db.players[0]?.id ?? '')
+function Water({ db, run, player, setPlayer }: PickProps) {
   const [date, setDate] = useState(today())
   const total = waterOn(db.water_logs, player, date)
   const mine = db.water_logs.filter((w) => w.player_id === player && w.date === date)
