@@ -1,0 +1,258 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { add, isDemo, load, remove, updatePlayer, type Db } from './data'
+import {
+  CONTEST_START, ROUNDS, daysBetween, formatWeight, roundEnd, roundStart, scoreRound, today,
+  type Player,
+} from './scoring'
+
+const TABS = ['Board', 'Weigh-in', 'Workouts', 'Tips', 'Players'] as const
+type Tab = (typeof TABS)[number]
+type Run = (action: () => Promise<unknown>) => Promise<boolean>
+type Props = { db: Db; run: Run }
+
+const showDate = (date: string) =>
+  new Date(date + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+
+export default function App() {
+  const [db, setDb] = useState<Db | null>(null)
+  const [tab, setTab] = useState<Tab>('Board')
+  const [error, setError] = useState('')
+
+  const refresh = useCallback(async () => {
+    const next = await load()
+    next.players.sort((a, b) => 'tea'.indexOf(a.id) - 'tea'.indexOf(b.id))
+    setDb(next)
+  }, [])
+
+  const run: Run = useCallback(async (action) => {
+    try {
+      setError('')
+      await action()
+      await refresh()
+      return true
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+      return false
+    }
+  }, [refresh])
+
+  // Reload when the app comes back into view, to pick up the others' entries.
+  useEffect(() => {
+    const reload = () => { if (!document.hidden) void run(async () => {}) }
+    reload()
+    document.addEventListener('visibilitychange', reload)
+    return () => document.removeEventListener('visibilitychange', reload)
+  }, [run])
+
+  return (
+    <main>
+      <h1>Weigh-Off</h1>
+      {isDemo && <p className="note">Demo mode: entries are saved on this device only.</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+      {!db ? <p>{error ? 'Could not load.' : 'Loading…'}</p> : (
+        <>
+          {tab === 'Board' && <Board db={db} />}
+          {tab === 'Weigh-in' && <WeighIns db={db} run={run} />}
+          {tab === 'Workouts' && <Workouts db={db} run={run} />}
+          {tab === 'Tips' && <Tips db={db} run={run} />}
+          {tab === 'Players' && <Players db={db} run={run} />}
+        </>
+      )}
+      <nav>
+        {TABS.map((t) => (
+          <button key={t} className={t === tab ? 'active' : ''} onClick={() => setTab(t)}>{t}</button>
+        ))}
+      </nav>
+    </main>
+  )
+}
+
+function Board({ db }: { db: Db }) {
+  const now = today()
+  const started = now >= CONTEST_START
+  const current = Math.min(Math.max(Math.floor(daysBetween(CONTEST_START, now) / 14), 0), ROUNDS - 1)
+  const over = now > roundEnd(ROUNDS - 1)
+
+  const rows = db.players
+    .map((player) => {
+      const rounds = Array.from({ length: ROUNDS }, (_, i) =>
+        scoreRound(player, db.weigh_ins, db.workouts, i, now))
+      return { player, round: rounds[current], total: rounds.reduce((sum, r) => sum + r.total, 0) }
+    })
+    .sort((a, b) => b.total - a.total)
+
+  return (
+    <>
+      <p className="status">
+        {!started ? `Starts ${showDate(CONTEST_START)} (${daysBetween(now, CONTEST_START)} days to go)`
+          : over ? 'Contest finished'
+          : `Round ${current + 1} of ${ROUNDS} · ${showDate(roundStart(current))} to ${showDate(roundEnd(current))} · ${daysBetween(now, roundEnd(current)) + 1} days left`}
+      </p>
+      {rows.map(({ player, round, total }, i) => (
+        <section className="card" key={player.id}>
+          <header>
+            <strong>{started ? `${i + 1}. ` : ''}{player.name}</strong>
+            <span className="points">{Math.round(total)} pts</span>
+          </header>
+          <Bar label="Weight" value={round.weight} max={50} />
+          <Bar label="Workouts" value={round.workouts} max={35} />
+          <Bar label="Weigh-ins" value={round.consistency} max={15} />
+        </section>
+      ))}
+    </>
+  )
+}
+
+function Bar({ label, value, max }: { label: string; value: number; max: number }) {
+  return (
+    <label className="bar">
+      <span>{label}</span>
+      <progress value={value} max={max} />
+      <span>{Math.round(value)}/{max}</span>
+    </label>
+  )
+}
+
+function PlayerSelect({ players, value, onChange }: {
+  players: Player[]; value: string; onChange: (id: string) => void
+}) {
+  return (
+    <div className="players" role="group" aria-label="Player">
+      {players.map((p) => (
+        <button type="button" key={p.id} className={p.id === value ? 'active' : ''}
+          aria-pressed={p.id === value} onClick={() => onChange(p.id)}>{p.name}</button>
+      ))}
+    </div>
+  )
+}
+
+function Entry({ text, onDelete }: { text: string; onDelete: () => void }) {
+  return (
+    <li>
+      <span>{text}</span>
+      <button className="delete" onClick={() => { if (confirm(`Delete "${text}"?`)) onDelete() }}>Delete</button>
+    </li>
+  )
+}
+
+function WeighIns({ db, run }: Props) {
+  const [player, setPlayer] = useState(db.players[0]?.id ?? '')
+  const [date, setDate] = useState(today())
+  const [kg, setKg] = useState('')
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    const weight_kg = Number(kg.replace(',', '.'))
+    if (await run(() => add('weigh_ins', { player_id: player, date, weight_kg }))) setKg('')
+  }
+
+  const mine = db.weigh_ins.filter((w) => w.player_id === player).sort((a, b) => b.date.localeCompare(a.date))
+
+  return (
+    <>
+      <PlayerSelect players={db.players} value={player} onChange={setPlayer} />
+      <form onSubmit={submit}>
+        <label>Date<input type="date" value={date} max={today()} required onChange={(e) => setDate(e.target.value)} /></label>
+        <label>Weight (kg)<input type="number" inputMode="decimal" step="0.1" min="30" max="300" value={kg} required onChange={(e) => setKg(e.target.value)} /></label>
+        {Number(kg) >= 30 && <p className="note">{formatWeight(Number(kg))}</p>}
+        <button className="primary">Save weigh-in</button>
+      </form>
+      <ul>
+        {mine.map((w) => (
+          <Entry key={w.id} text={`${showDate(w.date)} · ${formatWeight(Number(w.weight_kg))}`}
+            onDelete={() => void run(() => remove('weigh_ins', w.id))} />
+        ))}
+      </ul>
+    </>
+  )
+}
+
+function Workouts({ db, run }: Props) {
+  const [player, setPlayer] = useState(db.players[0]?.id ?? '')
+  const [date, setDate] = useState(today())
+  const [type, setType] = useState('Walk')
+  const [minutes, setMinutes] = useState('30')
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    await run(() => add('workouts', { player_id: player, date, type, minutes: Number(minutes) }))
+  }
+
+  const mine = db.workouts.filter((w) => w.player_id === player).sort((a, b) => b.date.localeCompare(a.date))
+
+  return (
+    <>
+      <PlayerSelect players={db.players} value={player} onChange={setPlayer} />
+      <form onSubmit={submit}>
+        <label>Date<input type="date" value={date} max={today()} required onChange={(e) => setDate(e.target.value)} /></label>
+        <label>Type
+          <select value={type} onChange={(e) => setType(e.target.value)}>
+            {['Walk', 'Run', 'Gym', 'Cycling', 'Swim', 'Sport', 'Other'].map((t) => <option key={t}>{t}</option>)}
+          </select>
+        </label>
+        <label>Minutes<input type="number" inputMode="numeric" min="1" max="600" value={minutes} required onChange={(e) => setMinutes(e.target.value)} /></label>
+        <button className="primary">Save workout</button>
+      </form>
+      <ul>
+        {mine.map((w) => (
+          <Entry key={w.id} text={`${showDate(w.date)} · ${w.type} · ${w.minutes} min`}
+            onDelete={() => void run(() => remove('workouts', w.id))} />
+        ))}
+      </ul>
+    </>
+  )
+}
+
+function Tips({ db, run }: Props) {
+  const [title, setTitle] = useState('')
+  const [body, setBody] = useState('')
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (await run(() => add('tips', { title, body }))) { setTitle(''); setBody('') }
+  }
+
+  return (
+    <>
+      {db.tips.map((tip) => (
+        <section className="card" key={tip.id}>
+          <strong>{tip.title}</strong>
+          <p>{tip.body}</p>
+          <button className="delete" onClick={() => { if (confirm(`Delete "${tip.title}"?`)) void run(() => remove('tips', tip.id)) }}>Delete</button>
+        </section>
+      ))}
+      <form onSubmit={submit}>
+        <label>Title<input value={title} required maxLength={80} onChange={(e) => setTitle(e.target.value)} /></label>
+        <label>Tip or recipe<textarea value={body} required rows={4} onChange={(e) => setBody(e.target.value)} /></label>
+        <button className="primary">Add tip</button>
+      </form>
+    </>
+  )
+}
+
+function Players({ db, run }: Props) {
+  return <>{db.players.map((p) => <PlayerForm key={p.id} player={p} run={run} />)}</>
+}
+
+function PlayerForm({ player, run }: { player: Player; run: Run }) {
+  const [start, setStart] = useState(player.start_weight_kg?.toString() ?? '')
+  const [target, setTarget] = useState(player.workout_target.toString())
+  const [saved, setSaved] = useState(false)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setSaved(await run(() => updatePlayer(player.id, {
+      start_weight_kg: start ? Number(start) : null,
+      workout_target: Number(target),
+    })))
+  }
+
+  return (
+    <form className="card" onSubmit={submit} onChange={() => setSaved(false)}>
+      <strong>{player.name}</strong>
+      <label>Starting weight (kg)<input type="number" inputMode="decimal" step="0.1" min="30" max="300" value={start} onChange={(e) => setStart(e.target.value)} /></label>
+      <label>Workouts per 2 weeks<input type="number" inputMode="numeric" min="1" max="14" value={target} required onChange={(e) => setTarget(e.target.value)} /></label>
+      <button className="primary">{saved ? 'Saved' : 'Save'}</button>
+    </form>
+  )
+}
